@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作業報告システム</title>
+    <style>
+        body { font-family: sans-serif; padding: 15px; background: #f0f2f5; margin: 0; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 500px; margin: auto; }
+        h2 { color: #1a73e8; margin-top: 0; text-align: center; }
+        label { display: block; margin-top: 15px; font-weight: bold; font-size: 14px; }
+        input, select, button { width: 100%; padding: 12px; margin-top: 5px; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; font-size: 16px; }
+        button { background: #1a73e8; color: white; border: none; font-weight: bold; margin-top: 25px; cursor: pointer; }
+        button:disabled { background: #ccc; }
+        #preview { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+        #preview img { width: 48%; border-radius: 5px; border: 1px solid #eee; height: 120px; object-fit: cover; }
+        .info { font-size: 12px; color: #666; margin-top: 5px; }
+        #status { text-align: center; font-weight: bold; color: #1a73e8; min-height: 20px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>📷 作業報告アプリ</h2>
+        
+        <label>現場名・ID（半角英数推奨）</label>
+        <input type="text" id="siteId" placeholder="例：genba001">
+        
+        <label>報告者</label>
+        <input type="text" id="name" placeholder="お名前">
+        
+        <label>今のステップ</label>
+        <select id="action">
+            <option value="before">【1回目】作業前の写真(最大4枚)</option>
+            <option value="after">【2回目】作業後の写真(最大4枚)を送って完了</option>
+        </select>
+
+        <label>写真を選択（最大4枚）</label>
+        <input type="file" id="files" accept="image/*" multiple>
+        <div class="info">※「作業後」を送るとA4 PDFが自動作成されます</div>
+        <div id="preview"></div>
+        
+        <button onclick="sendData()" id="sendBtn">報告を送信する</button>
+        <p id="status"></p>
+    </div>
+
+    <script>
+        // 設定済みのGAS URL
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbzwnNuitY0fzGmm9xVaI7Fs26_qypWy7jWBjJmOkXtGsKazCW1rzw2p8YpX13j7z9ioKg/exec";
+
+        const fileInput = document.getElementById('files');
+        let photoBase64 = [];
+
+        // 写真プレビュー処理
+        fileInput.addEventListener('change', async (e) => {
+            photoBase64 = [];
+            document.getElementById('preview').innerHTML = "";
+            const files = Array.from(e.target.files);
+            if(files.length > 4) { 
+                alert("一度に選べるのは4枚までです"); 
+                e.target.value = ""; 
+                return; 
+            }
+            
+            for(let file of files) {
+                const reader = new FileReader();
+                reader.onload = (ex) => {
+                    photoBase64.push(ex.target.result);
+                    const img = document.createElement('img');
+                    img.src = ex.target.result;
+                    document.getElementById('preview').appendChild(img);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 送信処理
+        async function sendData() {
+            const btn = document.getElementById('sendBtn');
+            const status = document.getElementById('status');
+            const siteId = document.getElementById('siteId').value;
+            const name = document.getElementById('name').value;
+            const action = document.getElementById('action').value;
+
+            if(!siteId || !name || photoBase64.length === 0) {
+                alert("現場名、お名前、写真は必須です。");
+                return;
+            }
+            
+            btn.disabled = true;
+            status.innerText = "送信中...（30秒〜1分ほどかかります）";
+            
+            try {
+                const res = await fetch(GAS_URL, {
+                    method: "POST",
+                    body: JSON.stringify({ 
+                        siteId: siteId, 
+                        name: name, 
+                        action: action, 
+                        photos: photoBase64 
+                    })
+                });
+                const resultText = await res.text();
+                alert(resultText);
+                location.reload();
+            } catch(e) {
+                console.error(e);
+                alert("送信に失敗しました。電波の良いところで再度お試しください。");
+                btn.disabled = false;
+                status.innerText = "";
+            }
+        }
+    </script>
+</body>
+</html>
